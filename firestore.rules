@@ -1,0 +1,198 @@
+rules_version = '2';
+
+// Multi-tenant salon management system.
+// Every tenant-scoped document carries a `tenantId` field. A user's custom
+// claims (set by a Cloud Function when they are added as staff/owner) carry
+// the tenants and roles they belong to:
+//   request.auth.token.roles = { "<tenantId>": "owner" | "manager" | "staff" | "receptionist" }
+// Customers have no tenant role — they only ever read/write their OWN documents.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function roleIn(tenantId, roles) {
+      return signedIn()
+        && request.auth.token.roles != null
+        && request.auth.token.roles[tenantId] in roles;
+    }
+
+    function isOwnerOrManager(tenantId) {
+      return roleIn(tenantId, ['owner', 'manager']);
+    }
+
+    function isStaffOfTenant(tenantId) {
+      return roleIn(tenantId, ['owner', 'manager', 'staff', 'receptionist']);
+    }
+
+    function isSelf(userId) {
+      return signedIn() && request.auth.uid == userId;
+    }
+
+    function isSuperAdmin() {
+      return signedIn() && request.auth.token.superAdmin == true;
+    }
+
+    // ---- Tenants (salon businesses) ----
+    match /tenants/{tenantId} {
+      allow read: if true; // public salon profile (name, hours, services) is discoverable
+      // Owners/managers can edit their tenant doc, but not the Super-Admin-only
+      // `status` (suspend/activate) or `plan` fields — those only change via
+      // the setTenantStatus/setTenantPlan Cloud Functions (Section 18).
+      allow update: if isSuperAdmin() || (
+        isOwnerOrManager(tenantId) &&
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(
+          ['status', 'plan', 'planKey', 'billingStatus', 'stripeSubscriptionId']
+        )
+      );
+      allow create, delete: if false; // use the createTenant Cloud Function
+
+      match /branches/{branchId} {
+        allow read: if true;
+        allow write: if isOwnerOrManager(tenantId);
+      }
+
+      match /staff/{staffId} {
+        allow read: if isStaffOfTenant(tenantId) || true; // public staff bios are discoverable
+        allow write: if isOwnerOrManager(tenantId);
+      }
+
+      match /services/{serviceId} {
+        allow read: if true;
+        allow write: if isOwnerOrManager(tenantId);
+      }
+
+      match /products/{productId} {
+        allow read: if isStaffOfTenant(tenantId);
+        allow write: if isOwnerOrManager(tenantId);
+      }
+
+      match /promotions/{promoId} {
+        allow read: if true;
+        allow write: if isOwnerOrManager(tenantId);
+      }
+
+      match /auditLogs/{logId} {
+        allow read: if isOwnerOrManager(tenantId);
+        allow write: if false; // Cloud Functions (admin SDK) only
+      }
+
+      match /packages/{packageId} {
+        allow read: if true; // customers browse packages before buying
+        allow write: if isOwnerOrManager(tenantId);
+      }
+
+      match /memberships/{membershipId} {
+        allow read: if true; // customers browse membership plans before subscribing
+        allow write: if isOwnerOrManager(tenantId);
+      }
+
+      match /campaigns/{campaignId} {
+        allow read: if isOwnerOrManager(tenantId);
+        allow write: if false; // sendMarketingCampaign Cloud Function only
+      }
+    }
+
+    // ---- Customer-purchased packages: read-only to the owning customer and
+    // tenant staff (checkout needs to see remaining sessions); writes are via
+    // purchasePackage/checkoutTicket Cloud Functions only.
+    match /customerPackages/{customerPackageId} {
+      allow read: if signedIn() && (
+        resource.data.customerId == request.auth.uid ||
+        isStaffOfTenant(resource.data.tenantId)
+      );
+      allow write: if false;
+    }
+
+    // ---- Customer memberships: same shape as customerPackages ----
+    match /customerMemberships/{customerMembershipId} {
+      allow read: if signedIn() && (
+        resource.data.customerId == request.auth.uid ||
+        isStaffOfTenant(resource.data.tenantId)
+      );
+      allow write: if false; // Stripe webhook (admin SDK) only
+    }
+
+    // ---- Gift cards: a customer can read a card issued to them; staff can
+    // read any card for their tenant (to validate a code at checkout); the
+    // code itself is only resolvable server-side during checkoutTicket, so
+    // there is no client-side "look up by code" path.
+    match /giftCards/{giftCardId} {
+      allow read: if signedIn() && (
+        resource.data.issuedToCustomerId == request.auth.uid ||
+        isStaffOfTenant(resource.data.tenantId)
+      );
+      allow write: if false; // purchaseGiftCard / checkoutTicket Cloud Functions only
+    }
+
+    // ---- Appointments: written only through Cloud Functions to guarantee
+    // the transactional double-booking check in Section 8 of the spec.
+    // Clients may READ their own or their tenant's appointments directly.
+    match /appointments/{appointmentId} {
+      allow read: if signedIn() && (
+        resource.data.customerId == request.auth.uid ||
+        isStaffOfTenant(resource.data.tenantId)
+      );
+      allow create, update, delete: if false; // use createAppointment / updateAppointment callable functions
+    }
+
+    // ---- Payments: read-only to the parties involved; all writes via Functions ----
+    match /payments/{paymentId} {
+      allow read: if signedIn() && (
+        resource.data.customerId == request.auth.uid ||
+        isStaffOfTenant(resource.data.tenantId)
+      );
+      allow write: if false;
+    }
+
+    // ---- Customers: a customer can only read/write their own profile ----
+    match /customers/{customerId} {
+      allow read, update: if isSelf(customerId);
+      allow create: if isSelf(customerId);
+      allow delete: if false; // use the account-deletion Cloud Function (Section 15 data rights)
+    }
+
+    // ---- Reviews: customer writes their own; anyone can read ----
+    match /reviews/{reviewId} {
+      allow read: if true;
+      allow create: if signedIn() && request.resource.data.customerId == request.auth.uid;
+      allow update, delete: if isSelf(resource.data.customerId) || isOwnerOrManager(resource.data.tenantId);
+    }
+
+    // ---- Waitlist entries: a customer reads their own; staff read their tenant's ----
+    match /waitlistEntries/{entryId} {
+      allow read: if signedIn() && (
+        resource.data.customerId == request.auth.uid ||
+        isStaffOfTenant(resource.data.tenantId)
+      );
+      allow write: if false; // joinWaitlist / notifyWaitlistOnCancellation Cloud Functions only
+    }
+
+    // ---- Appointment series metadata (for recurring bookings) ----
+    match /appointmentSeries/{seriesId} {
+      allow read: if signedIn() && (
+        resource.data.customerId == request.auth.uid ||
+        isStaffOfTenant(resource.data.tenantId)
+      );
+      allow write: if false; // createRecurringAppointments Cloud Function only
+    }
+
+    // ---- Staff shifts (clock in/out): a staff member reads their own; managers read their tenant's ----
+    match /staffShifts/{shiftId} {
+      allow read: if signedIn() && (
+        resource.data.staffId == request.auth.uid ||
+        isOwnerOrManager(resource.data.tenantId)
+      );
+      allow write: if false; // clockIn / clockOut Cloud Functions only
+    }
+
+    // ---- Notifications: a user reads only their own ----
+    match /notifications/{notificationId} {
+      allow read: if isSelf(resource.data.userId);
+      allow write: if false; // Cloud Functions only
+    }
+  }
+}

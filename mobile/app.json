@@ -1,0 +1,36 @@
+{
+  "expo": {
+    "name": "Salon Booking",
+    "slug": "salon-booking",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "splash": { "backgroundColor": "#ffffff" },
+    "ios": {
+      "bundleIdentifier": "com.yourcompany.salonbooking",
+      "supportsTablet": true,
+      "usesAppleSignIn": true,
+      "googleServicesFile": "./GoogleService-Info.plist"
+    },
+    "android": {
+      "package": "com.yourcompany.salonbooking",
+      "googleServicesFile": "./google-services.json"
+    },
+    "plugins": [
+      "@react-native-firebase/app",
+      [
+        "@react-native-google-signin/google-signin",
+        {
+          "iosUrlScheme": "REPLACE_WITH_REVERSED_CLIENT_ID_FROM_GoogleService-Info.plist"
+        }
+      ],
+      [
+        "@stripe/stripe-react-native",
+        {
+          "merchantIdentifier": "merchant.com.yourcompany.salonbooking",
+          "enableGooglePay": false
+        }
+      ]
+    ]
+  }
+}
