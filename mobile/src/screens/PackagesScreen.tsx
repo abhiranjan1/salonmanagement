@@ -52,6 +52,13 @@ export default function PackagesScreen({ route }: any) {
       const { error: initError } = await initPaymentSheet({
         paymentIntentClientSecret: clientSecret,
         merchantDisplayName: "Salon",
+        // Apple Pay/Google Pay — Section 9 of the requirements doc. Both
+        // are no-ops on a platform/device that doesn't support them (an
+        // Android device simply never shows the Apple Pay button, and
+        // vice versa), so it's safe to pass both unconditionally rather
+        // than branching on Platform.OS.
+        applePay: { merchantCountryCode: "US" },
+        googlePay: { merchantCountryCode: "US", testEnv: true },
       });
       if (initError) throw new Error(initError.message);
 

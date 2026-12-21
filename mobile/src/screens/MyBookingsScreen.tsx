@@ -67,6 +67,11 @@ export default function MyBookingsScreen({ navigation }: any) {
       const { error: initError } = await initPaymentSheet({
         paymentIntentClientSecret: clientSecret,
         merchantDisplayName: "Salon",
+        // Apple Pay/Google Pay — see PackagesScreen.tsx for why both are
+        // passed unconditionally. Flip googlePay.testEnv to false (or
+        // omit it) once you're on live Stripe keys.
+        applePay: { merchantCountryCode: "US" },
+        googlePay: { merchantCountryCode: "US", testEnv: true },
       });
       if (initError) throw new Error(initError.message);
 

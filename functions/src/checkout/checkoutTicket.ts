@@ -15,9 +15,9 @@ import {
  * doc: itemized ticket (services + products + tips + tax), discounts/promo
  * codes, package-session redemption, gift-card payment, active-membership
  * discount, split payment across methods, retail stock decrement, loyalty
- * points award, and marking the appointment completed. One transaction so
- * stock, package sessions, gift-card balances and points can never drift
- * from the recorded sale.
+ * points award, a digital receipt emailed to the customer, and marking the
+ * appointment completed. One transaction so stock, package sessions,
+ * gift-card balances and points can never drift from the recorded sale.
  */
 export const checkoutTicket = onCall(
   { region: "us-central1" },
@@ -246,6 +246,54 @@ export const checkoutTicket = onCall(
       return ticketRef.id;
     });
 
+    // Digital receipt, emailed — Section 9 of the requirements doc
+    // ("Invoicing: digital receipt/invoice generated per transaction,
+    // emailed and stored in customer's booking history"). The ticket
+    // itself (`payments/{ticketId}`, just written above) IS the stored
+    // record; this just also emails it, through the same `notifications`
+    // dispatcher every other channel in this app uses (see
+    // notifications/dispatcher.ts) rather than calling SendGrid directly
+    // from here. A missing/invalid email just fails that one notification
+    // doc — it never blocks or fails the checkout itself.
+    await db.collection("notifications").add({
+      userId: data.customerId,
+      channel: "email",
+      type: "receipt",
+      subject: "Your receipt",
+      message: formatReceiptEmail({ ticketId, data, subtotal, discount, tax, total }),
+      status: "queued",
+      createdAt: admin.firestore.FieldValue.serverTimestamp(),
+    });
+
     return { ticketId, subtotal, discount, tax, total };
   }
 );
+
+function formatReceiptEmail(params: {
+  ticketId: string;
+  data: CheckoutRequest;
+  subtotal: number;
+  discount: number;
+  tax: number;
+  total: number;
+}): string {
+  const { ticketId, data, subtotal, discount, tax, total } = params;
+  const lines = data.lineItems
+    .map((li) => `  ${li.quantity} x ${li.name} — $${(li.unitPrice * li.quantity).toFixed(2)}`)
+    .join("\n");
+  return [
+    "Thanks for your visit! Here's your receipt.",
+    "",
+    lines,
+    "",
+    `Subtotal: $${subtotal.toFixed(2)}`,
+    discount > 0 ? `Discount: -$${discount.toFixed(2)}` : null,
+    `Tax: $${tax.toFixed(2)}`,
+    data.tip ? `Tip: $${data.tip.toFixed(2)}` : null,
+    `Total: $${total.toFixed(2)}`,
+    "",
+    `Receipt #${ticketId}`,
+  ]
+    .filter((line) => line !== null)
+    .join("\n");
+}

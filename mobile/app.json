@@ -28,7 +28,7 @@
         "@stripe/stripe-react-native",
         {
           "merchantIdentifier": "merchant.com.yourcompany.salonbooking",
-          "enableGooglePay": false
+          "enableGooglePay": true
         }
       ]
     ]
