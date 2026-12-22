@@ -94,7 +94,7 @@ After that, the account can sign in and visit `/super-admin` in the web app, and
 - `purchaseGiftCard` / checkout gift-card payment method: customers buy a gift card (Stripe-paid), and staff can redeem a code as a full or partial payment at checkout, balance decremented transactionally. Admin view in `GiftCardManagement` is read-only — there's no "issue a free/comped card" function yet.
 
 **Admin dashboard (web)**
-- Service catalog, staff roster (with per-staff commission %), inventory, promotions, packages, memberships, gift cards (read-only) CRUD; a real-time, branch-filterable, cancellable calendar; a revenue/staff-leaderboard/low-stock reports page; a payments list with a refund action; an audit-log viewer; a notification-channel settings page; a POS checkout screen supporting promo codes, package redemption, gift-card payment, and automatic membership discounts.
+- Service catalog, staff roster (with per-staff commission %), inventory (including supplier + audited manual stock adjustments — see "Inventory & reviews" below), promotions, packages, memberships, gift cards (read-only) CRUD; a real-time, branch-filterable, cancellable calendar; a revenue/staff-leaderboard/best-sellers/stock-valuation/low-stock reports page with custom date-range + branch filtering and CSV export; a payments list with a refund action; an audit-log viewer; a notification-channel settings page; an in-app notification center; an owner review-response/moderation page; a POS checkout screen supporting promo codes (with a per-customer usage cap), package redemption, gift-card payment, and automatic membership discounts.
 
 **Customer-facing (web + mobile)**
 - Service/stylist/slot picker read live from Firestore (no more placeholder text inputs) → booking (single or recurring) → confirmation, with a "join waitlist" option when a day is full and a cancel action on "My Bookings" — on both web and mobile (`mobile/src/screens/BookingScreen.tsx`'s repeat toggle + waitlist button, `MyBookingsScreen.tsx`).
@@ -109,8 +109,16 @@ After that, the account can sign in and visit `/super-admin` in the web app, and
 
 **Notifications**
 - Scheduled 24h/2h appointment reminders, sent via whichever channel the tenant has configured (push/SMS/WhatsApp/email — `NotificationSettings.tsx`, defaults to push).
-- `dispatchNotification`: a single Firestore-triggered dispatcher that sends SMS/WhatsApp via Twilio and email via SendGrid for any `notifications` doc written by another function.
+- `dispatchNotification`: a single Firestore-triggered dispatcher that sends SMS/WhatsApp via Twilio and email via SendGrid for any `notifications` doc written by another function, for either a customer (`userId` → `customers/{uid}`) or a staff/owner recipient (`directEmail`/`directPhone`, no customer doc needed).
 - `onAppointmentConfirmed`: fires a confirmation email the moment a booking's payment succeeds.
+- An in-app notification center (`NotificationsPage.tsx` on web, `NotificationsScreen.tsx` on mobile) reading the same `notifications` collection, so every channel's history is also visible in-app, not just pushed out.
+- `onProductStockLow`: emails the tenant owner automatically the moment a product's stock crosses its low-stock threshold, rather than relying on someone checking the Reports page.
+
+**Inventory & reviews**
+- `adjustStock`: owner/manager-only callable for manual stock corrections (damage, returns, stock-takes) — requires a reason, is audit-logged, and is what the Inventory page's "Adjust" button now calls instead of writing `stockLevel` directly.
+- Products now carry an optional `supplier` field (editable from the Inventory page's add-product form, shown in the table).
+- Promo codes support an optional per-customer usage cap (`perCustomerLimit` on the promotion doc), enforced in `checkoutTicket` by counting that customer's prior uses of the code.
+- `respondToReview`/`flagReview`: owner/manager can post a public reply to a review or flag one for platform moderation (never silently deletes it) — both audit-logged, surfaced on the new `/admin/:tenantId/reviews` page.
 
 **Super Admin console**
 - A separate `superAdmin` custom claim (not tied to any tenant). `/super-admin` in the web app: lists every tenant, suspend/activate (`setTenantStatus`, enforced server-side in `createAppointment`/`checkoutTicket` — a suspended tenant can't take new bookings or money), a manual trial/paid plan flag (`setTenantPlan`) alongside the real, Stripe-driven `billingStatus` column described below, and granting the claim to other accounts. See "Bootstrapping the first Super Admin" above for how the very first one is set.

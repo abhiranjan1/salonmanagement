@@ -17,6 +17,7 @@ export default function AdminLayout() {
         <Link style={linkStyle} to={`/admin/${tenantId}/memberships`}>Memberships</Link>
         <Link style={linkStyle} to={`/admin/${tenantId}/gift-cards`}>Gift cards</Link>
         <Link style={linkStyle} to={`/admin/${tenantId}/reports`}>Reports</Link>
+        <Link style={linkStyle} to={`/admin/${tenantId}/reviews`}>Reviews</Link>
         <Link style={linkStyle} to={`/admin/${tenantId}/payments`}>Payments</Link>
         <Link style={linkStyle} to={`/admin/${tenantId}/audit-log`}>Audit log</Link>
         <Link style={linkStyle} to={`/admin/${tenantId}/notification-settings`}>Notification settings</Link>

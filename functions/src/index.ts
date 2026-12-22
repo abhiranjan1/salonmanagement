@@ -24,3 +24,6 @@ export { grantSuperAdmin, setTenantStatus, setTenantPlan } from "./superadmin/ma
 export { sendMarketingCampaign } from "./marketing/sendCampaign";
 export { createPlatformSubscriptionCheckout } from "./billing/createPlatformSubscriptionCheckout";
 export { auditServiceWrites, auditProductWrites, auditPromotionWrites } from "./audit/auditDirectWrites";
+export { respondToReview, flagReview } from "./reviews/manageReview";
+export { adjustStock } from "./inventory/adjustStock";
+export { onProductStockLow } from "./inventory/lowStockAlert";

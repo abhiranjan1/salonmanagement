@@ -32,6 +32,8 @@ import NotificationSettings from "./pages/NotificationSettings";
 import SuperAdminConsole from "./pages/SuperAdminConsole";
 import MarketingCampaigns from "./pages/MarketingCampaigns";
 import BillingPage from "./pages/BillingPage";
+import NotificationsPage from "./pages/NotificationsPage";
+import ReviewManagement from "./pages/ReviewManagement";
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
@@ -49,6 +51,7 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
           <Route path="/salon/:tenantId/memberships" element={<BuyMembershipPage />} />
           <Route path="/salon/:tenantId/purchase-complete" element={<PurchaseCompletePage />} />
           <Route path="/bookings" element={<MyBookings />} />
+          <Route path="/notifications" element={<NotificationsPage />} />
           <Route path="/become-a-partner" element={<SignupTenantPage />} />
           <Route path="/super-admin" element={<SuperAdminConsole />} />
 
@@ -63,6 +66,7 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
             <Route path="memberships" element={<MembershipManagement />} />
             <Route path="gift-cards" element={<GiftCardManagement />} />
             <Route path="reports" element={<ReportsDashboard />} />
+            <Route path="reviews" element={<ReviewManagement />} />
             <Route path="payments" element={<PaymentsManagement />} />
             <Route path="audit-log" element={<AuditLogPage />} />
             <Route path="notification-settings" element={<NotificationSettings />} />

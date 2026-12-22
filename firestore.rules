@@ -192,7 +192,12 @@ service cloud.firestore {
     // ---- Notifications: a user reads only their own ----
     match /notifications/{notificationId} {
       allow read: if isSelf(resource.data.userId);
-      allow write: if false; // Cloud Functions only
+      // The in-app notification center (Section 11) only needs to flip
+      // `read` — everything else about a notification is Cloud-Functions-
+      // only, so the owner may touch that one field and nothing else.
+      allow update: if isSelf(resource.data.userId) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']);
+      allow create, delete: if false; // Cloud Functions only
     }
   }
 }

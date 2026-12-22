@@ -75,6 +75,7 @@ export interface ProductDoc {
   stockLevel: number;
   lowStockThreshold: number;
   isBackBar: boolean; // true = used during service, never sold at retail
+  supplier?: string; // lightweight vendor contact info — Section 10 of the requirements doc
 }
 
 export interface CheckoutLineItem {
@@ -111,6 +112,7 @@ export interface PromotionDoc {
   validTo: FirebaseFirestore.Timestamp;
   usageLimit: number;
   usageCount: number;
+  perCustomerLimit?: number; // Section 12: cap how many times one customer can reuse this code
 }
 
 export interface LoyaltyConfig {

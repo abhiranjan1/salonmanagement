@@ -67,6 +67,21 @@ export const checkoutTicket = onCall(
       if (now < promo.validFrom || now > promo.validTo || promo.usageCount >= promo.usageLimit) {
         throw new HttpsError("failed-precondition", "That promo code is no longer valid.");
       }
+      // Per-customer usage cap (Section 12) — counts this customer's past
+      // tickets that used this code. Reads before the transaction below
+      // since it's a plain count, not part of the atomic stock/points write.
+      if (promo.perCustomerLimit && data.customerId) {
+        const priorUses = await db
+          .collection("payments")
+          .where("tenantId", "==", data.tenantId)
+          .where("customerId", "==", data.customerId)
+          .where("promoCode", "==", data.promoCode)
+          .where("status", "in", ["succeeded", "partially_refunded"])
+          .get();
+        if (priorUses.size >= promo.perCustomerLimit) {
+          throw new HttpsError("failed-precondition", "You've already used this promo code the maximum number of times.");
+        }
+      }
       discount += promo.discountType === "percent" ? subtotal * (promo.value / 100) : promo.value;
       promoRef = promoSnap.docs[0].ref;
     }
@@ -224,6 +239,7 @@ export const checkoutTicket = onCall(
         staffId: data.staffId,
         lineItems: data.lineItems,
         packageRedemption: data.packageRedemption ?? null,
+        promoCode: data.promoCode ?? null,
         subtotal,
         discount,
         membershipDiscountPercent,

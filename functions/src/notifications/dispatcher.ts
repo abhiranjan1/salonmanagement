@@ -34,25 +34,37 @@ export const dispatchNotification = onDocumentCreated(
       return;
     }
 
-    const customerSnap = await db.collection("customers").doc(notification.userId).get();
-    const customer = customerSnap.data();
-    if (!customer) {
-      await snap.ref.update({ status: "failed", error: "recipient not found" });
-      return;
+    // Most notifications are to a customer, looked up by id. A few (like
+    // the low-stock alert in inventory/lowStockAlert.ts) are to a staff
+    // member/owner instead, and already know the recipient's email/phone
+    // directly — `directEmail`/`directPhone` skips the customer lookup
+    // for those rather than requiring every staff doc to be shaped like
+    // a customer doc.
+    let email: string | undefined = notification.directEmail;
+    let phone: string | undefined = notification.directPhone;
+    if (!email && !phone) {
+      const customerSnap = await db.collection("customers").doc(notification.userId).get();
+      const customer = customerSnap.data();
+      if (!customer) {
+        await snap.ref.update({ status: "failed", error: "recipient not found" });
+        return;
+      }
+      email = customer.email;
+      phone = customer.phone;
     }
 
     try {
       if (notification.channel === "sms" || notification.channel === "whatsapp") {
-        if (!customer.phone) throw new Error("recipient has no phone number on file");
+        if (!phone) throw new Error("recipient has no phone number on file");
         await sendViaTwilio({
-          to: customer.phone,
+          to: phone,
           body: notification.message ?? defaultMessage(notification),
           whatsapp: notification.channel === "whatsapp",
         });
       } else if (notification.channel === "email") {
-        if (!customer.email) throw new Error("recipient has no email on file");
+        if (!email) throw new Error("recipient has no email on file");
         await sendViaSendGrid({
-          to: customer.email,
+          to: email,
           subject: notification.subject ?? "Update from your salon",
           body: notification.message ?? defaultMessage(notification),
         });

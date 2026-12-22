@@ -9,6 +9,7 @@ import PackagesScreen from "./src/screens/PackagesScreen";
 import MembershipsScreen from "./src/screens/MembershipsScreen";
 import GiftCardsScreen from "./src/screens/GiftCardsScreen";
 import MyBookingsScreen from "./src/screens/MyBookingsScreen";
+import NotificationsScreen from "./src/screens/NotificationsScreen";
 import { STRIPE_PUBLISHABLE_KEY } from "./src/lib/stripeConfig";
 
 const Stack = createNativeStackNavigator();
@@ -30,6 +31,7 @@ export default function App() {
           <Stack.Screen name="Memberships" component={MembershipsScreen} options={{ title: "Memberships" }} />
           <Stack.Screen name="GiftCards" component={GiftCardsScreen} options={{ title: "Gift cards" }} />
           <Stack.Screen name="MyBookings" component={MyBookingsScreen} options={{ title: "My bookings" }} />
+          <Stack.Screen name="Notifications" component={NotificationsScreen} options={{ title: "Notifications" }} />
         </Stack.Navigator>
       </NavigationContainer>
     </StripeProvider>
