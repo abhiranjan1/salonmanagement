@@ -164,6 +164,18 @@ function BookingRow({ appointment, alreadyReviewed }: { appointment: Appointment
         </div>
       )}
       {appointment.status === "completed" && alreadyReviewed && <p style={{ color: "#666" }}>You've reviewed this visit.</p>}
+
+      {/* Section 18's key user flow ends every visit with a "rebooking
+          prompt" — nothing previously surfaced one. staffId carries
+          through so "book again" defaults to the same stylist. */}
+      {appointment.status === "completed" && (
+        <Link
+          to={`/salon/${appointment.tenantId}/book?staffId=${appointment.staffId}`}
+          style={{ display: "inline-block", marginTop: 8 }}
+        >
+          Book again
+        </Link>
+      )}
       {status && <p>{status}</p>}
     </div>
   );

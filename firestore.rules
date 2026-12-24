@@ -199,5 +199,15 @@ service cloud.firestore {
         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']);
       allow create, delete: if false; // Cloud Functions only
     }
+
+    // Section 15: platform-level audit trail for actions not scoped to one
+    // tenant (currently: the customer self-service data-export/deletion
+    // callables). Mirrors the tenant-scoped auditLogs pattern — super
+    // admins can read it for compliance review, nobody can write to it
+    // directly.
+    match /platformAuditLogs/{entryId} {
+      allow read: if isSuperAdmin();
+      allow write: if false; // Cloud Functions only
+    }
   }
 }

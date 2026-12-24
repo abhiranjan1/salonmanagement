@@ -8,6 +8,7 @@ import { useStripe } from "@stripe/stripe-react-native";
 interface Appointment {
   id: string;
   tenantId: string;
+  staffId: string;
   serviceIds: string[];
   startTime: FirebaseFirestoreTypes.Timestamp;
   status: string;
@@ -151,6 +152,13 @@ export default function MyBookingsScreen({ navigation }: any) {
                 )}
                 {item.status === "completed" && reviewed.has(item.id) && (
                   <Text style={{ color: "#666" }}>You've reviewed this visit.</Text>
+                )}
+                {item.status === "completed" && (
+                  <TouchableOpacity
+                    onPress={() => navigation.navigate("Book", { tenantId: item.tenantId, staffId: item.staffId })}
+                  >
+                    <Text style={styles.link}>Book again</Text>
+                  </TouchableOpacity>
                 )}
               </View>
             )}

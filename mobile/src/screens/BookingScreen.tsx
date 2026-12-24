@@ -24,11 +24,14 @@ interface Staff {
  * Firestore rather than typed in by id.
  */
 export default function BookingScreen({ route, navigation }: any) {
-  const { tenantId } = route.params ?? { tenantId: "demo-tenant" };
+  const { tenantId, staffId: preselectedStaffId } = route.params ?? { tenantId: "demo-tenant" };
   const [services, setServices] = useState<Service[]>([]);
   const [staffList, setStaffList] = useState<Staff[]>([]);
   const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>([]);
-  const [staffId, setStaffId] = useState("any");
+  // "Book again" from MyBookingsScreen passes the previous stylist in via
+  // route.params (Section 18's "rebooking prompt"); otherwise falls back to
+  // "any available" same as a fresh booking.
+  const [staffId, setStaffId] = useState(preselectedStaffId ?? "any");
   const [dateIso] = useState(new Date().toISOString().slice(0, 10));
   const [slots, setSlots] = useState<string[]>([]);
   const [slotsLoaded, setSlotsLoaded] = useState(false);

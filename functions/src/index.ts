@@ -27,3 +27,4 @@ export { auditServiceWrites, auditProductWrites, auditPromotionWrites } from "./
 export { respondToReview, flagReview } from "./reviews/manageReview";
 export { adjustStock } from "./inventory/adjustStock";
 export { onProductStockLow } from "./inventory/lowStockAlert";
+export { exportMyData, requestAccountDeletion } from "./customers/dataRights";

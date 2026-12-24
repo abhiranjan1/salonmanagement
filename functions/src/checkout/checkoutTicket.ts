@@ -221,13 +221,19 @@ export const checkoutTicket = onCall(
         });
       });
 
-      if (data.customerId && pointsEarned > 0) {
+      if (data.customerId && (pointsEarned > 0 || (data.staffId && data.staffId !== "any"))) {
         const customerRef = db.collection("customers").doc(data.customerId);
-        tx.set(
-          customerRef,
-          { loyaltyPoints: admin.firestore.FieldValue.increment(pointsEarned) },
-          { merge: true }
-        );
+        const customerUpdate: Record<string, unknown> = {};
+        if (pointsEarned > 0) {
+          customerUpdate.loyaltyPoints = admin.firestore.FieldValue.increment(pointsEarned);
+        }
+        // Section 17's data model: `preferredStylistId`. Kept per-tenant
+        // since one customer can visit several salons — this is what
+        // BookingPage.tsx reads back to default the stylist picker.
+        if (data.staffId && data.staffId !== "any") {
+          customerUpdate[`preferredStylistByTenant.${data.tenantId}`] = data.staffId;
+        }
+        tx.set(customerRef, customerUpdate, { merge: true });
       }
 
       const ticketRef = db.collection("payments").doc();

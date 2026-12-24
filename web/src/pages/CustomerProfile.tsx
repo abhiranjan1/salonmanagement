@@ -99,7 +99,47 @@ export default function CustomerProfile() {
 
       {status && <p>{status}</p>}
 
+      <h3 style={{ marginTop: 24 }}>Your data</h3>
+      <p style={{ fontSize: 13, color: "#666" }}>
+        Download a copy of everything we hold about you, or request that your account be deleted (Section 15).
+      </p>
+      <div style={{ display: "flex", gap: 8, marginBottom: 24 }}>
+        <button onClick={downloadMyData}>Download my data</button>
+        <button onClick={deleteMyAccount} style={{ color: "#b00" }}>Delete my account</button>
+      </div>
+
       <button style={{ marginTop: 24, display: "block" }} onClick={() => signOut(auth)}>Sign out</button>
     </main>
   );
+
+  async function downloadMyData() {
+    setStatus(null);
+    try {
+      const exportMyData = httpsCallable(functions, "exportMyData");
+      const result = await exportMyData();
+      const blob = new Blob([JSON.stringify(result.data, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "my-data.json";
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err: any) {
+      setStatus(err.message);
+    }
+  }
+
+  async function deleteMyAccount() {
+    if (!window.confirm("This permanently removes your personal details and signs you out. Appointment and payment history is kept for accounting records but is no longer linked to your name. Continue?")) {
+      return;
+    }
+    setStatus(null);
+    try {
+      const requestAccountDeletion = httpsCallable(functions, "requestAccountDeletion");
+      await requestAccountDeletion();
+      await signOut(auth);
+    } catch (err: any) {
+      setStatus(err.message);
+    }
+  }
 }

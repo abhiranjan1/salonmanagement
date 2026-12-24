@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { httpsCallable } from "firebase/functions";
-import { collection, getDocs } from "firebase/firestore";
+import { collection, doc, getDoc, getDocs } from "firebase/firestore";
 import { db, functions } from "../firebase";
 import { useAuth } from "../auth/AuthContext";
 import { useBranches } from "../hooks/useBranches";
@@ -30,6 +30,7 @@ interface Staff {
  */
 export default function BookingPage() {
   const { tenantId } = useParams<{ tenantId: string }>();
+  const [search] = useSearchParams();
   const { user } = useAuth();
   const navigate = useNavigate();
   const branches = useBranches(tenantId);
@@ -37,7 +38,7 @@ export default function BookingPage() {
   const [services, setServices] = useState<Service[]>([]);
   const [staffList, setStaffList] = useState<Staff[]>([]);
   const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>([]);
-  const [staffId, setStaffId] = useState("any");
+  const [staffId, setStaffId] = useState(() => search.get("staffId") ?? "any");
   const [dateIso, setDateIso] = useState(new Date().toISOString().slice(0, 10));
   const [confirmed, setConfirmed] = useState<{ appointmentId: string; startTime: string } | null>(null);
   const [recurringResult, setRecurringResult] = useState<{ booked: number; failed: number } | null>(null);
@@ -59,6 +60,18 @@ export default function BookingPage() {
       setStaffList(staffSnap.docs.map((d) => ({ id: d.id, ...(d.data() as any) })));
     })();
   }, [tenantId]);
+
+  // Section 17's data model lists `preferredStylistId` on the customer doc.
+  // A customer can visit several tenants, so we key it per-tenant rather
+  // than have one salon's preference clobber another's; checkoutTicket
+  // writes this after every staff-specific (non-"any") checkout.
+  useEffect(() => {
+    if (!user || !tenantId) return;
+    getDoc(doc(db, "customers", user.uid)).then((snap) => {
+      const preferred = snap.data()?.preferredStylistByTenant?.[tenantId];
+      if (preferred) setStaffId((current) => (current === "any" ? preferred : current));
+    });
+  }, [user, tenantId]);
 
   const branchServices = useMemo(() => services.filter((s) => s.branchId === branchId), [services, branchId]);
   const branchStaff = useMemo(() => staffList.filter((s) => s.branchId === branchId), [staffList, branchId]);

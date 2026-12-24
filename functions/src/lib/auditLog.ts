@@ -26,3 +26,23 @@ export async function writeAuditLog(params: {
       createdAt: admin.firestore.FieldValue.serverTimestamp(),
     });
 }
+
+/**
+ * Same idea, for sensitive actions that aren't scoped to one tenant — right
+ * now just the customer self-service data-rights callables (Section 15:
+ * "account deletions logged with actor, timestamp, and before/after
+ * values"). Top-level `platformAuditLogs` collection, readable only by
+ * super admins (see firestore.rules), written only via the Admin SDK.
+ */
+export async function writePlatformAuditLog(params: {
+  actorUid: string;
+  action: string;
+  details?: Record<string, unknown>;
+}) {
+  await db.collection("platformAuditLogs").add({
+    actorUid: params.actorUid,
+    action: params.action,
+    details: params.details ?? {},
+    createdAt: admin.firestore.FieldValue.serverTimestamp(),
+  });
+}
